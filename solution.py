@@ -11,64 +11,44 @@ api_data = response.json()
 drive_url = api_data["data"]["url"]
 print("Drive URL:", drive_url)
 
-# Since PDF is image-based, we manually transcribe the table data
-# (extracted via visual inspection of each PDF page)
+# Automatically download the PDF from the Google Drive URL
+import re
+file_id_match = re.search(r'd/([a-zA-Z0-9_-]+)', drive_url)
+file_id = file_id_match.group(1) if file_id_match else None
 
-data = [
-    [1001,"C001","1/5/2024","Laptop","Electronics",2,50000,"North","Delivered"],
-    [1002,"C002","1/7/2024","Smartphone","Electronics",1,30000,"South","Delivered"],
-    [1003,"C001","1/10/2024","Tablet","Electronics",3,20000,"East","Pending"],
-    [1004,"C003","2/2/2024","Desk","Furniture",1,15000,"West","Delivered"],
-    [1005,"C004","2/5/2024","Chair","Furniture",4,5000,"North","Delivered"],
-    [1006,"C002","2/7/2024","Monitor","Electronics",2,12000,"South","Cancelled"],
-    [1007,"C005","3/1/2024","Laptop","Electronics",1,52000,"East","Delivered"],
-    [1008,"C004","3/5/2024","Sofa","Furniture",1,35000,"West","Delivered"],
-    [1009,"C003","3/10/2024","Tablet","Electronics",2,22000,"North","Pending"],
-    [1010,"C005","3/15/2024","Smartphone","Electronics",3,31000,"South","Delivered"],
-    [1011,"C006","4/1/2024","Headphones","Electronics",5,4000,"North","Delivered"],
-    [1012,"C007","4/2/2024","Chair","Furniture",6,6000,"East","Cancelled"],
-    [1013,"C008","4/5/2024","Smartwatch","Electronics",2,15000,"South","Delivered"],
-    [1014,"C009","4/7/2024","Laptop","Electronics",1,55000,"West","Delivered"],
-    [1015,"C010","4/9/2024","Desk","Furniture",3,14000,"North","Delivered"],
-    [1016,"C011","4/11/2024","Tablet","Electronics",4,21000,"East","Pending"],
-    [1017,"C012","5/1/2024","Smartphone","Electronics",2,32000,"North","Delivered"],
-    [1018,"C013","5/3/2024","Sofa","Furniture",1,36000,"South","Delivered"],
-    [1019,"C014","5/5/2024","Monitor","Electronics",3,12500,"West","Cancelled"],
-    [1020,"C015","5/7/2024","Laptop","Electronics",1,53000,"East","Delivered"],
-    [1021,"C001","5/9/2024","Chair","Furniture",2,5500,"North","Delivered"],
-    [1022,"C002","5/12/2024","Smartwatch","Electronics",1,16000,"South","Delivered"],
-    [1023,"C003","5/15/2024","Desk","Furniture",2,14500,"East","Delivered"],
-    [1024,"C004","5/17/2024","Tablet","Electronics",1,23000,"West","Pending"],
-    [1025,"C005","5/20/2024","Headphones","Electronics",3,4200,"North","Delivered"],
-    [1026,"C006","6/1/2024","Smartphone","Electronics",1,31000,"South","Delivered"],
-    [1027,"C007","6/3/2024","Sofa","Furniture",2,37000,"West","Delivered"],
-    [1028,"C008","6/5/2024","Laptop","Electronics",2,54000,"East","Cancelled"],
-    [1029,"C009","6/7/2024","Monitor","Electronics",4,11800,"North","Delivered"],
-    [1030,"C010","6/9/2024","Tablet","Electronics",2,22500,"South","Delivered"],
-    [1031,"C011","6/11/2024","Chair","Furniture",5,5800,"East","Delivered"],
-    [1032,"C012","6/13/2024","Smartwatch","Electronics",3,15500,"West","Delivered"],
-    [1033,"C013","6/15/2024","Desk","Furniture",1,15000,"North","Pending"],
-    [1034,"C014","6/17/2024","Headphones","Electronics",6,3900,"South","Delivered"],
-    [1035,"C015","6/19/2024","Laptop","Electronics",1,51000,"East","Delivered"],
-    [1036,"C001","7/1/2024","Tablet","Electronics",3,21500,"North","Delivered"],
-    [1037,"C002","7/3/2024","Sofa","Furniture",1,34000,"West","Delivered"],
-    [1038,"C003","7/5/2024","Smartphone","Electronics",2,30500,"South","Cancelled"],
-    [1039,"C004","7/7/2024","Desk","Furniture",2,15200,"East","Delivered"],
-    [1040,"C005","7/9/2024","Monitor","Electronics",3,13000,"North","Delivered"],
-    [1041,"C006","7/11/2024","Laptop","Electronics",2,52500,"South","Delivered"],
-    [1042,"C007","7/13/2024","Chair","Furniture",4,5900,"West","Delivered"],
-    [1043,"C008","7/15/2024","Tablet","Electronics",2,24000,"East","Pending"],
-    [1044,"C009","7/17/2024","Headphones","Electronics",5,4100,"North","Delivered"],
-    [1045,"C010","7/19/2024","Smartwatch","Electronics",1,16200,"South","Delivered"],
-    [1046,"C011","7/21/2024","Sofa","Furniture",2,35500,"West","Delivered"],
-    [1047,"C012","7/23/2024","Laptop","Electronics",1,50500,"East","Delivered"],
-    [1048,"C013","7/25/2024","Tablet","Electronics",3,21000,"North","Cancelled"],
-    [1049,"C014","7/27/2024","Monitor","Electronics",2,12500,"South","Delivered"],
-]
+if file_id:
+    download_url = f'https://drive.google.com/uc?id={file_id}&export=download'
+    pdf_response = requests.get(download_url)
+    with open('sales_data.pdf', 'wb') as f:
+        f.write(pdf_response.content)
+    print("Downloaded PDF successfully.")
 
-columns = ["order_id","customer_id","order_date","product","category",
-           "quantity","price_per_unit","region","delivery_status"]
-df = pd.DataFrame(data, columns=columns)
+# Extract the tabular data programmatically using pdfplumber
+import pdfplumber
+
+extracted_data = []
+try:
+    with pdfplumber.open("sales_data.pdf") as pdf:
+        for page in pdf.pages:
+            table = page.extract_table()
+            if table:
+                extracted_data.extend(table)
+except Exception as e:
+    print(f"Error extracting PDF: {e}")
+
+# Populate the DataFrame dynamically from the extracted PDF data
+if extracted_data and len(extracted_data) > 1:
+    # The first row of the first table should be the header
+    header = extracted_data[0]
+    # Filter out repeated headers if present on subsequent pages
+    data = [row for row in extracted_data if row != header]
+    df = pd.DataFrame(data, columns=header)
+    # Clean column names to match existing logic
+    df.columns = [str(c).strip().lower().replace(" ", "_") for c in df.columns]
+else:
+    print("Warning: Programmatic extraction yielded no data (PDF might be image-based).")
+    df = pd.DataFrame(columns=["order_id","customer_id","order_date","product","category",
+                               "quantity","price_per_unit","region","delivery_status"])
 
 # Step 4: Data Transformation
 df["order_date"] = pd.to_datetime(df["order_date"])
@@ -92,12 +72,12 @@ print(f"Q2: {q2}")
 
 # ---- Q3 ----
 elec_df = df[df["category"] == "Electronics"]
-q3 = str(elec_df.loc[elec_df["price_per_unit"].idxmax(), "product"])
+q3 = str(elec_df.loc[elec_df["price_per_unit"].idxmax(), "product"]) if not elec_df.empty else ""
 print(f"Q3: {q3}")
 
 # ---- Q4 ----
 may_orders = df[(df["order_date"].dt.month == 5) & (df["order_date"].dt.year == 2024)]
-q4 = round(float(may_orders["quantity"].mean()), 2)
+q4 = round(float(may_orders["quantity"].mean()), 2) if not may_orders.empty else 0.0
 print(f"Q4: {q4}")
 
 # ---- Q5 ----
